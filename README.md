@@ -50,6 +50,10 @@ npm run perf:smoke
 
 La matriz de CI corre con Node.js 20 en pull requests y pushes a `main`. El flujo no despliega la aplicación.
 
+### Validación de Pull Requests
+
+Cada pull request dirigido a `main` ejecuta las validaciones unitarias, de integración y resiliencia, Pact, UI/E2E y el smoke de k6. Espera a que todos los jobs finalicen correctamente antes de integrar los cambios. Este workflow no publica ni despliega la aplicación.
+
 ## Endpoints
 
 ### Inventory API (puerto 4001)
