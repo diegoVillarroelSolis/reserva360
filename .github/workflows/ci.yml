@@ -1,0 +1,203 @@
+name: Reserva360 CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-unit:
+    name: Build validation and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate JavaScript syntax
+        run: |
+          find src public test -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run integration tests
+        run: npm run test:integration
+
+  resilience:
+    name: Resilience and recovery tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run resilience tests
+        run: npm run test:resilience
+
+  contracts:
+    name: Pact consumer and provider verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run consumer contract tests
+        run: npm run test:contracts
+
+      - name: Verify provider contracts
+        run: npm run verify:contracts
+
+      - name: Upload Pact files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reserva360-pacts
+          path: pacts/
+          if-no-files-found: warn
+
+  ui-e2e:
+    name: Playwright UI and E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run UI/E2E tests
+        run: npm run test:ui
+
+      - name: Upload Playwright reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reserva360-playwright-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+
+  performance-smoke:
+    name: Local k6 smoke quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "2.4.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start local services
+        shell: bash
+        run: |
+          node src/dev.js > reserva360.log 2>&1 &
+          app_pid=$!
+          echo "$app_pid" > reserva360.pid
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health >/dev/null \
+              && curl -fsS http://localhost:4001/health >/dev/null \
+              && curl -fsS http://localhost:4002/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat reserva360.log
+            exit 1
+          fi
+
+      - name: Run k6 smoke
+        run: npm run perf:smoke
+
+      - name: Stop local services
+        if: always()
+        shell: bash
+        run: |
+          if [ -f reserva360.pid ]; then
+            app_pid=$(cat reserva360.pid)
+            kill "$app_pid" 2>/dev/null || true
+            for attempt in $(seq 1 10); do
+              kill -0 "$app_pid" 2>/dev/null || break
+              sleep 1
+            done
+          fi
+
+      - name: Upload performance summary and service log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reserva360-k6-smoke
+          path: |
+            qa-deliverables/05-performance/results/smoke.json
+            reserva360.log
+          if-no-files-found: warn

@@ -1,0 +1,36 @@
+{
+  "name": "reserva360-proyecto-final",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicacion base para el proyecto final de QA Automation",
+  "main": "src/dev.js",
+  "scripts": {
+    "start": "node src/dev.js",
+    "start:gateway": "node src/gateway.js",
+    "start:inventory": "node src/inventory.js",
+    "start:booking": "node src/booking.js",
+    "test:unit": "node --test test/unit/*.test.js",
+    "test:integration": "node --test test/integration/**/*.test.js",
+    "test:resilience": "node --test test/resilience/*.test.js",
+    "test:contracts": "node --test test/contract/*.consumer.test.js",
+    "verify:contracts": "node test/contract/provider.verify.js",
+    "test:contracts:breaking": "node test/contract/breaking-contract.test.js",
+    "test:ui": "playwright test",
+    "test:ui:headed": "playwright test --headed",
+    "perf:smoke": "k6 run -e PERF_PROFILE=smoke --summary-export=qa-deliverables/05-performance/results/smoke.json perf/reserva360.js",
+    "perf:load": "k6 run -e PERF_PROFILE=load --summary-export=qa-deliverables/05-performance/results/load.json perf/reserva360.js",
+    "perf:stress": "k6 run -e PERF_PROFILE=stress --summary-export=qa-deliverables/05-performance/results/stress.json perf/reserva360.js",
+    "perf:spike": "k6 run -e PERF_PROFILE=spike --summary-export=qa-deliverables/05-performance/results/spike.json perf/reserva360.js",
+    "perf:soak": "k6 run -e PERF_PROFILE=soak --summary-export=qa-deliverables/05-performance/results/soak.json perf/reserva360.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@pact-foundation/pact": "^15.0.1",
+    "@playwright/test": "^1.65.2"
+  }
+}
