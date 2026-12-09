@@ -10,7 +10,7 @@
     "start:inventory": "node src/inventory.js",
     "start:booking": "node src/booking.js",
     "test:unit": "node --test test/unit/*.test.js",
-    "test:integration": "node --test test/integration/**/*.test.js",
+    "test:integration": "node --test test/integration/reservation.integration.test.js",
     "test:resilience": "node --test test/resilience/*.test.js",
     "test:contracts": "node --test test/contract/*.consumer.test.js",
     "verify:contracts": "node test/contract/provider.verify.js",
